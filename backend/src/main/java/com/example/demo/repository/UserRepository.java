@@ -1,6 +1,7 @@
 package com.example.demo.repository;
 
 import com.example.demo.entity.User;
+import com.example.demo.entity.UserStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -13,11 +14,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmail(String email);
 
     List<User> findByStatusOrderByCreatedAtAsc(
-        String status
+        UserStatus status
     );
 
     List<User> findByStatusAndApproverRoleOrderByCreatedAtAsc(
-        String status,
+        UserStatus status,
         String approverRole
     );
 }

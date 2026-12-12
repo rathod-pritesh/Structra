@@ -1,6 +1,7 @@
 package com.example.demo.security;
 
 import com.example.demo.entity.User;
+import com.example.demo.entity.UserStatus;
 import com.example.demo.repository.UserRepository;
 
 import org.springframework.security.core.GrantedAuthority;
@@ -31,15 +32,17 @@ public class CustomUserDetailsService implements UserDetailsService {
             );
 
         List<GrantedAuthority> authorities =
-            (user.getRole() != null && !user.getRole().isBlank())
-                ? List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().trim().toUpperCase()))
+            user.getRole() != null
+                ? List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))
                 : List.of();
+
+        String password = user.getPassword() != null ? user.getPassword() : "";
 
         return org.springframework.security.core.userdetails.User
             .withUsername(user.getEmail())
-            .password(user.getPassword())
+            .password(password)
             .authorities(authorities)
-            .disabled(!"ACTIVE".equals(user.getStatus()))
+            .disabled(user.getStatus() != UserStatus.ACTIVE)
             .build();
     }
 }

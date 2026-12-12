@@ -42,11 +42,40 @@ public class JwtService {
                 .claim("userId", user.getId())
                 .claim("email", user.getEmail())
                 .claim("name", user.getName())
-                .claim("role", user.getRole())
+                .claim("role", user.getRole() != null ? user.getRole().name() : null)
                 .issuedAt(now)
                 .expiration(expiration)
                 .signWith(secretKey)
                 .compact();
+    }
+
+    // generate short-lived verification token after OTP verification
+    public String generateVerificationToken(String email, String purpose) {
+
+        Date now = new Date();
+        Date expiration = new Date(now.getTime() + 15 * 60 * 1000L);
+
+        return Jwts.builder()
+                .subject(email)
+                .claim("purpose", purpose)
+                .claim("type", "OTP_VERIFICATION")
+                .issuedAt(now)
+                .expiration(expiration)
+                .signWith(secretKey)
+                .compact();
+    }
+
+    // validate verification token matches expected email and purpose
+    public boolean isVerificationTokenValid(String token, String email, String expectedPurpose) {
+        try {
+            Claims claims = extractAllClaims(token);
+            return "OTP_VERIFICATION".equals(claims.get("type", String.class))
+                && expectedPurpose.equals(claims.get("purpose", String.class))
+                && email.equalsIgnoreCase(claims.getSubject())
+                && claims.getExpiration().after(new Date());
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     // extract email from token

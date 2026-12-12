@@ -23,17 +23,23 @@ public class User {
     @Column(nullable = false, unique = true, length = 150)
     private String email;
 
-    @Column(nullable = false)
+    @Column(nullable = true)
     private String password;
 
+    @Enumerated(EnumType.STRING)
     @Column(length = 30)
-    private String role;
+    private Role role;
 
     @Column(name = "approver_role", length = 20)
     private String approverRole;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
-    private String status = "PENDING_ROLE_ASSIGNMENT";
+    private UserStatus status = UserStatus.PENDING_ROLE_ASSIGNMENT;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "auth_provider", nullable = false, length = 20)
+    private AuthProvider authProvider = AuthProvider.LOCAL;
 
     @Column(name = "approved_by")
     private Long approvedBy;
@@ -56,7 +62,10 @@ public class User {
         updatedAt = LocalDateTime.now();
 
         if (status == null) {
-            status = "PENDING_ROLE_ASSIGNMENT";
+            status = UserStatus.PENDING_ROLE_ASSIGNMENT;
+        }
+        if (authProvider == null) {
+            authProvider = AuthProvider.LOCAL;
         }
     }
 
@@ -102,11 +111,11 @@ public class User {
     }
 
     // Role
-    public String getRole() {
+    public Role getRole() {
         return role;
     }
 
-    public void setRole(String role) {
+    public void setRole(Role role) {
         this.role = role;
     }
 
@@ -120,12 +129,21 @@ public class User {
     }
 
     // Status
-    public String getStatus() {
+    public UserStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(UserStatus status) {
         this.status = status;
+    }
+
+    // Auth Provider
+    public AuthProvider getAuthProvider() {
+        return authProvider;
+    }
+
+    public void setAuthProvider(AuthProvider authProvider) {
+        this.authProvider = authProvider;
     }
 
     // Approved By
