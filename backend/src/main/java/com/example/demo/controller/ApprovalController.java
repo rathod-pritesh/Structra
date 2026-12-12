@@ -39,10 +39,11 @@ public class ApprovalController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, String>> assignRole(
         @PathVariable Long id,
-        @Valid @RequestBody AssignRoleRequest request
+        @Valid @RequestBody AssignRoleRequest request,
+        Authentication authentication
     ) {
 
-        String message = approvalService.assignRole(id, request);
+        String message = approvalService.assignRole(id, request, authentication.getName());
 
         return ResponseEntity.ok(Map.of("message", message));
     }
@@ -57,22 +58,34 @@ public class ApprovalController {
     }
 
     @GetMapping("/pending/manager")
-    @PreAuthorize("hasRole('MANAGER')")
+    @PreAuthorize("hasRole('SITE_MANAGER')")
     public ResponseEntity<List<PendingApprovalResponse>> getManagerApprovalQueue() {
 
         return ResponseEntity.ok(
-            approvalService.getPendingApprovalsForApprover("MANAGER")
+            approvalService.getPendingApprovalsForApprover("SITE_MANAGER")
         );
     }
 
     @PatchMapping("/users/{id}/approve")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SITE_MANAGER')")
     public ResponseEntity<Map<String, String>> approveUser(
         @PathVariable Long id,
         Authentication authentication
     ) {
 
         String message = approvalService.approveUser(id, authentication.getName());
+
+        return ResponseEntity.ok(Map.of("message", message));
+    }
+
+    @PatchMapping("/users/{id}/decline")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SITE_MANAGER')")
+    public ResponseEntity<Map<String, String>> declineUser(
+        @PathVariable Long id,
+        Authentication authentication
+    ) {
+
+        String message = approvalService.declineUser(id, authentication.getName());
 
         return ResponseEntity.ok(Map.of("message", message));
     }

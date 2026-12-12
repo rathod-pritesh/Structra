@@ -1,11 +1,9 @@
 package com.example.demo.dto;
 
-import jakarta.validation.constraints.NotBlank;
-
 public class AssignRoleRequest {
 
-    @NotBlank(message = "Role is required")
     private String role;
+    private Boolean approve;
 
     public AssignRoleRequest() {
     }
@@ -16,5 +14,13 @@ public class AssignRoleRequest {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public Boolean getApprove() {
+        return approve;
+    }
+
+    public void setApprove(Boolean approve) {
+        this.approve = approve;
     }
 }

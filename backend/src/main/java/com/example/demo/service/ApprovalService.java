@@ -3,7 +3,9 @@ package com.example.demo.service;
 import com.example.demo.dto.AssignRoleRequest;
 import com.example.demo.dto.PendingApprovalResponse;
 import com.example.demo.dto.PendingRegistrationResponse;
+import com.example.demo.entity.Role;
 import com.example.demo.entity.User;
+import com.example.demo.entity.UserStatus;
 import com.example.demo.repository.UserRepository;
 
 import org.springframework.http.HttpStatus;
@@ -20,12 +22,9 @@ public class ApprovalService {
 
     private final UserRepository userRepository;
 
-    private static final Set<String> ALLOWED_ROLES = Set.of(
-        "SUPERVISOR",
-        "ENGINEER",
-        "STORE_KEEPER",
-        "ACCOUNTS",
-        "MANAGER"
+    private static final Set<Role> ASSIGNABLE_ROLES = Set.of(
+        Role.SITE_MANAGER,
+        Role.EMPLOYEE
     );
 
     public ApprovalService(UserRepository userRepository) {
@@ -35,7 +34,7 @@ public class ApprovalService {
     public List<PendingRegistrationResponse> getRoleAssignmentQueue() {
 
         return userRepository
-            .findByStatusOrderByCreatedAtAsc("PENDING_ROLE_ASSIGNMENT")
+            .findByStatusOrderByCreatedAtAsc(UserStatus.PENDING_ROLE_ASSIGNMENT)
             .stream()
             .map(user -> new PendingRegistrationResponse(
                 user.getId(),
@@ -47,7 +46,9 @@ public class ApprovalService {
     }
 
     @Transactional
-    public String assignRole(Long userId, AssignRoleRequest request) {
+    public String assignRole(Long userId, AssignRoleRequest request, String adminEmail) {
+
+        User admin = findActiveApprover(adminEmail);
 
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new ResponseStatusException(
@@ -55,48 +56,60 @@ public class ApprovalService {
                 "User not found"
             ));
 
-        if (!"PENDING_ROLE_ASSIGNMENT".equals(user.getStatus())) {
+        if (user.getStatus() != UserStatus.PENDING_ROLE_ASSIGNMENT) {
             throw new ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "User is not waiting for role assignment"
             );
         }
 
-        String role = request.getRole().trim().toUpperCase();
+        boolean shouldApprove = request.getApprove() == null || request.getApprove();
 
-        if (!ALLOWED_ROLES.contains(role)) {
+        if (!shouldApprove) {
+            user.setStatus(UserStatus.DECLINED);
+            userRepository.save(user);
+            return "User request declined.";
+        }
+
+        if (request.getRole() == null || request.getRole().isBlank()) {
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
-                "Invalid role. ADMIN cannot be assigned through registration."
+                "Role is required when approving"
             );
         }
 
+        Role role = parseAssignableRole(request.getRole());
+
         user.setRole(role);
 
-        user.setApproverRole(
-            "MANAGER".equals(role) ? "ADMIN" : "MANAGER"
-        );
+        if (role == Role.SITE_MANAGER) {
+            user.setApproverRole("ADMIN");
+            user.setStatus(UserStatus.ACTIVE);
+            user.setApprovedBy(admin.getId());
+            user.setApprovedAt(LocalDateTime.now());
+            userRepository.save(user);
+            return "Site Manager role assigned and account activated.";
+        }
 
-        user.setStatus("PENDING_APPROVAL");
-
+        user.setApproverRole("SITE_MANAGER");
+        user.setStatus(UserStatus.PENDING_APPROVAL);
         userRepository.save(user);
 
-        return "Role assigned successfully. Waiting for "
-            + user.getApproverRole() + " approval.";
+        return "Role assigned successfully. Waiting for SITE_MANAGER approval.";
     }
 
     public List<PendingApprovalResponse> getPendingApprovalsForApprover(String approverRole) {
 
         return userRepository
-            .findByStatusAndApproverRoleOrderByCreatedAtAsc("PENDING_APPROVAL", approverRole)
+            .findByStatusAndApproverRoleOrderByCreatedAtAsc(UserStatus.PENDING_APPROVAL, approverRole)
             .stream()
             .map(user -> new PendingApprovalResponse(
                 user.getId(),
                 user.getName(),
                 user.getEmail(),
-                user.getRole(),
+                user.getRole() != null ? user.getRole().name() : null,
                 user.getApproverRole(),
-                user.getStatus(),
+                user.getStatus().name(),
                 user.getCreatedAt()
             ))
             .toList();
@@ -105,26 +118,72 @@ public class ApprovalService {
     @Transactional
     public String approveUser(Long targetUserId, String approverEmail) {
 
+        User approver = findActiveApprover(approverEmail);
+        User targetUser = findPendingApprovalTarget(targetUserId, approver);
+
+        targetUser.setStatus(UserStatus.ACTIVE);
+        targetUser.setApprovedBy(approver.getId());
+        targetUser.setApprovedAt(LocalDateTime.now());
+
+        userRepository.save(targetUser);
+
+        return "User approved successfully. Account is now ACTIVE.";
+    }
+
+    @Transactional
+    public String declineUser(Long targetUserId, String approverEmail) {
+
+        User approver = findActiveApprover(approverEmail);
+        User targetUser = findPendingApprovalTarget(targetUserId, approver);
+
+        targetUser.setStatus(UserStatus.DECLINED);
+        userRepository.save(targetUser);
+
+        return "User request declined.";
+    }
+
+    private Role parseAssignableRole(String rawRole) {
+        try {
+            Role role = Role.valueOf(rawRole.trim().toUpperCase());
+            if (!ASSIGNABLE_ROLES.contains(role)) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid role. Only SITE_MANAGER or EMPLOYEE can be assigned."
+                );
+            }
+            return role;
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Invalid role. Only SITE_MANAGER or EMPLOYEE can be assigned."
+            );
+        }
+    }
+
+    private User findActiveApprover(String approverEmail) {
         User approver = userRepository.findByEmail(approverEmail.trim().toLowerCase())
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.UNAUTHORIZED,
                 "Approver account not found"
             ));
 
-        if (!"ACTIVE".equals(approver.getStatus())) {
+        if (approver.getStatus() != UserStatus.ACTIVE) {
             throw new ResponseStatusException(
                 HttpStatus.FORBIDDEN,
                 "Approver account is not active"
             );
         }
+        return approver;
+    }
 
+    private User findPendingApprovalTarget(Long targetUserId, User approver) {
         User targetUser = userRepository.findById(targetUserId)
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
                 "User not found"
             ));
 
-        if (!"PENDING_APPROVAL".equals(targetUser.getStatus())) {
+        if (targetUser.getStatus() != UserStatus.PENDING_APPROVAL) {
             throw new ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "User is not waiting for approval"
@@ -134,19 +193,12 @@ public class ApprovalService {
         String requiredApproverRole = targetUser.getApproverRole();
         if (approver.getRole() == null
             || requiredApproverRole == null
-            || !requiredApproverRole.equalsIgnoreCase(approver.getRole().trim())) {
+            || !requiredApproverRole.equalsIgnoreCase(approver.getRole().name())) {
             throw new ResponseStatusException(
                 HttpStatus.FORBIDDEN,
-                "You are not authorized to approve this user"
+                "You are not authorized to act on this user"
             );
         }
-
-        targetUser.setStatus("ACTIVE");
-        targetUser.setApprovedBy(approver.getId());
-        targetUser.setApprovedAt(LocalDateTime.now());
-
-        userRepository.save(targetUser);
-
-        return "User approved successfully. Account is now ACTIVE.";
+        return targetUser;
     }
 }
