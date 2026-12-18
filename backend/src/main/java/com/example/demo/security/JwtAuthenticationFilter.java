@@ -37,7 +37,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         final String authHeader = request.getHeader("Authorization");
 
-        // Check whether Bearer token exists
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
@@ -48,14 +47,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String email = jwtService.extractEmail(jwt);
 
-            // Authenticate only if user is not already authenticated
             if (email != null &&
                 SecurityContextHolder.getContext().getAuthentication() == null) {
 
                 UserDetails userDetails =
                     userDetailsService.loadUserByUsername(email);
 
-                // Validate token and ensure account is active
                 if (userDetails.isEnabled() &&
                     jwtService.extractAllClaims(jwt)
                     .getExpiration().after(new java.util.Date())) {

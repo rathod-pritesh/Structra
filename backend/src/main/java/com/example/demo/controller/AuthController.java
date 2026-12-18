@@ -36,7 +36,6 @@ public class AuthController {
         return ResponseEntity.ok(authService.verifyRegisterOtp(request));
     }
 
-    // user registration
     @PostMapping("/register")
     public ResponseEntity<UserResponse> register(
         @Valid @RequestBody RegisterRequest request
@@ -47,7 +46,6 @@ public class AuthController {
             .body(response);
     }
 
-    // user login
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(
         @Valid @RequestBody LoginRequest request
@@ -86,7 +84,6 @@ public class AuthController {
         return ResponseEntity.ok(result.authResponse());
     }
 
-    // get currently authenticated user
     @GetMapping("/me")
     public ResponseEntity<UserResponse> getCurrentUser(
         Authentication authentication

@@ -81,21 +81,13 @@ public class ApprovalService {
         Role role = parseAssignableRole(request.getRole());
 
         user.setRole(role);
-
-        if (role == Role.SITE_MANAGER) {
-            user.setApproverRole("ADMIN");
-            user.setStatus(UserStatus.ACTIVE);
-            user.setApprovedBy(admin.getId());
-            user.setApprovedAt(LocalDateTime.now());
-            userRepository.save(user);
-            return "Site Manager role assigned and account activated.";
-        }
-
-        user.setApproverRole("SITE_MANAGER");
-        user.setStatus(UserStatus.PENDING_APPROVAL);
+        user.setApproverRole("ADMIN");
+        user.setStatus(UserStatus.ACTIVE);
+        user.setApprovedBy(admin.getId());
+        user.setApprovedAt(LocalDateTime.now());
         userRepository.save(user);
 
-        return "Role assigned successfully. Waiting for SITE_MANAGER approval.";
+        return role.name() + " role assigned and account activated.";
     }
 
     public List<PendingApprovalResponse> getPendingApprovalsForApprover(String approverRole) {

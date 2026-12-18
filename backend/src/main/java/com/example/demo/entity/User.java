@@ -74,7 +74,6 @@ public class User {
         updatedAt = LocalDateTime.now();
     }
 
-    // ID
     public Long getId() {
         return id;
     }
@@ -83,7 +82,6 @@ public class User {
         this.id = id;
     }
 
-    // Name
     public String getName() {
         return name;
     }
@@ -92,7 +90,6 @@ public class User {
         this.name = name;
     }
 
-    // Email
     public String getEmail() {
         return email;
     }
@@ -101,7 +98,6 @@ public class User {
         this.email = email;
     }
 
-    // Password
     public String getPassword() {
         return password;
     }
@@ -110,7 +106,6 @@ public class User {
         this.password = password;
     }
 
-    // Role
     public Role getRole() {
         return role;
     }
@@ -119,7 +114,6 @@ public class User {
         this.role = role;
     }
 
-    // Approver Role
     public String getApproverRole() {
         return approverRole;
     }
@@ -128,7 +122,6 @@ public class User {
         this.approverRole = approverRole;
     }
 
-    // Status
     public UserStatus getStatus() {
         return status;
     }
@@ -137,7 +130,6 @@ public class User {
         this.status = status;
     }
 
-    // Auth Provider
     public AuthProvider getAuthProvider() {
         return authProvider;
     }
@@ -146,7 +138,6 @@ public class User {
         this.authProvider = authProvider;
     }
 
-    // Approved By
     public Long getApprovedBy() {
         return approvedBy;
     }
@@ -155,7 +146,6 @@ public class User {
         this.approvedBy = approvedBy;
     }
 
-    // Approved At
     public LocalDateTime getApprovedAt() {
         return approvedAt;
     }
@@ -164,12 +154,10 @@ public class User {
         this.approvedAt = approvedAt;
     }
 
-    // Created At
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
 
-    // Updated At
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
     }

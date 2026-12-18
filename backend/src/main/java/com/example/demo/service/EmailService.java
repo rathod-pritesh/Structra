@@ -26,7 +26,6 @@ public class EmailService {
 
     public void sendOtpEmail(String toEmail, String otp, String subject, String bodyPrefix) {
         if (mailSender == null) {
-            // Fallback for local development when SMTP is not configured
             log.info("[DEV OTP] To: {} | Subject: {} | OTP: {}", toEmail, subject, otp);
             return;
         }

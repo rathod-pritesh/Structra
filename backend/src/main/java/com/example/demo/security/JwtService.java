@@ -29,7 +29,6 @@ public class JwtService {
         this.expirationMs = expirationMs;
     }
 
-    // generate JWT token with user claims
     public String generateToken(User user) {
 
         Date now = new Date();
@@ -49,7 +48,6 @@ public class JwtService {
                 .compact();
     }
 
-    // generate short-lived verification token after OTP verification
     public String generateVerificationToken(String email, String purpose) {
 
         Date now = new Date();
@@ -65,7 +63,6 @@ public class JwtService {
                 .compact();
     }
 
-    // validate verification token matches expected email and purpose
     public boolean isVerificationTokenValid(String token, String email, String expectedPurpose) {
         try {
             Claims claims = extractAllClaims(token);
@@ -78,13 +75,11 @@ public class JwtService {
         }
     }
 
-    // extract email from token
     public String extractEmail(String token) {
 
         return extractAllClaims(token).getSubject();
     }
 
-    // validate and extract token claims
     public Claims extractAllClaims(String token) {
 
         return Jwts.parser()

@@ -69,7 +69,6 @@ public class AuthService {
         );
     }
 
-    // user registration
     public UserResponse register(RegisterRequest request) {
 
         String email = request.getEmail().trim().toLowerCase();
@@ -192,7 +191,6 @@ public class AuthService {
         return new GoogleAuthResult(false, new AuthResponse(token, toUserResponse(existing)), null);
     }
 
-    // get currently authenticated user's details
     public UserResponse getCurrentUser(String email) {
 
         User user = userRepository.findByEmail(email.trim().toLowerCase())

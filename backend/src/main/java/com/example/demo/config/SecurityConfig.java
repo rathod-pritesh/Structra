@@ -83,7 +83,6 @@ public class SecurityConfig {
                 .anyRequest().authenticated()
             )
 
-            // Register JWT authentication filter
             .addFilterBefore(
                 jwtAuthenticationFilter,
                 UsernamePasswordAuthenticationFilter.class
