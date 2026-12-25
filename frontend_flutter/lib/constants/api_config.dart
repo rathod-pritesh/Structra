@@ -1,14 +1,17 @@
 class ApiConfig {
-  // Android Emulator: http://10.0.2.2:8080
-  // Physical Android Device (LAN): http://YOUR_PC_LAN_IP:8080
   // Physical Android Device (USB with `adb reverse tcp:8080 tcp:8080`): http://localhost:8080
-  static const String baseUrl = 'http://10.0.2.2:8080';
+  // Physical Android Device (LAN): --dart-define=API_BASE_URL=http://10.178.48.101:8080
+  // Android Emulator: --dart-define=API_BASE_URL=http://10.0.2.2:8080
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://localhost:8080',
+  );
 
   // Set your Google OAuth 2.0 Web Client ID (matching backend `google.client-id`)
   // so Android GoogleSignIn issues an ID token with the expected audience.
   static const String googleServerClientId = '';
 
-  static const Duration requestTimeout = Duration(seconds: 15);
+  static const Duration requestTimeout = Duration(seconds: 30);
 
   static const String registerSendOtp = '/auth/register/send-otp';
   static const String registerVerifyOtp = '/auth/register/verify-otp';
@@ -40,4 +43,7 @@ class ApiConfig {
   static const String leavesMy = '/leaves/my';
   static String leaveApprove(int id) => '/leaves/$id/approve';
   static String leaveReject(int id) => '/leaves/$id/reject';
+
+  static const String reports = '/reports';
+  static String reportDownload(int id) => '/reports/$id/download';
 }

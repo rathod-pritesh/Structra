@@ -31,16 +31,21 @@ class StructraTopBar extends StatelessWidget implements PreferredSizeWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 26,
-            height: 26,
+            width: 28,
+            height: 28,
             decoration: BoxDecoration(
-              color: AppColors.primary,
+              color: AppColors.card,
               borderRadius: BorderRadius.circular(7),
+              border: Border.all(color: AppColors.inputBorder),
             ),
-            child: const Icon(
-              Icons.apartment_rounded,
-              color: Colors.white,
-              size: 16,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.asset(
+                'assets/images/structra_logo.png',
+                width: 28,
+                height: 28,
+                fit: BoxFit.cover,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -455,23 +460,18 @@ class _GoogleLogoPainter extends CustomPainter {
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.butt;
 
-    // Red top-left arc
     paint.color = const Color(0xFFEA4335);
     canvas.drawArc(rect, -2.55, 1.85, false, paint);
 
-    // Yellow left-bottom arc
     paint.color = const Color(0xFFFBBC05);
     canvas.drawArc(rect, 2.45, 1.30, false, paint);
 
-    // Green bottom-right arc
     paint.color = const Color(0xFF34A853);
     canvas.drawArc(rect, 0.55, 1.90, false, paint);
 
-    // Blue right arc
     paint.color = const Color(0xFF4285F4);
     canvas.drawArc(rect, -0.15, 0.72, false, paint);
 
-    // Blue horizontal crossbar of 'G'
     final barPaint = Paint()
       ..color = const Color(0xFF4285F4)
       ..style = PaintingStyle.fill;
