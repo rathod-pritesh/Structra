@@ -1,77 +1,91 @@
 # Structra
 
-Structra is a backend REST API for managing construction site teams, built with **Spring Boot** and connected to **TiDB Cloud** (MySQL-compatible).
-
-Right now, the backend handles user authentication, email OTP verification, Google Sign-In, password resets, single-step Admin role assignment, employee attendance, leave management, site inventory & usage logs, projects, and PDF/DOC report uploads.
+Structra is a full-stack construction site & workforce management application with a **Flutter** mobile frontend (`frontend_flutter/`) and a **Spring Boot** REST API backend (`backend/`) connected to **TiDB Cloud** (MySQL-compatible).
 
 ---
 
-## What's Implemented
+## Roles & Access
+
+| Role | Capabilities |
+|---|---|
+| **ADMIN** | Assigns roles (`EMPLOYEE` / `SITE_MANAGER`) and approves or declines pending signups; views read-only Projects, Stock & Usage Logs, Employee Attendance, and Project Reports. |
+| **SITE_MANAGER** | Creates & updates Projects, manages Site Inventory & Material Deductions, uploads & views PDF/DOC/DOCX Project Reports (up to 5 MB in app / TiDB 6 MB row limit), reviews Employee Leave requests, and views Employee Attendance. |
+| **EMPLOYEE** | Marks daily Check-In / Check-Out, views own Attendance History, and applies for & tracks Leave requests. |
+
+---
+
+## Flutter Frontend (`frontend_flutter/`)
+
+- **Branding & UI:** Structra Deep Navy (`#1B2A4A`), Construction Amber (`#EA6A20`), and Alabaster (`#F7F9FC`) theme with animated `SplashScreen`, persistent `StructraTopBar` branding, toast notifications, and pull-to-refresh lists.
+- **Authentication & Session Management:**
+  - 3-step registration with email OTP verification (`send-otp` → `verify-otp` → `register` into `PENDING_ROLE_ASSIGNMENT`).
+  - Email/password login, Google Sign-In (`200` active session vs `201` pending Admin assignment), and OTP-based Forgot/Reset Password.
+  - Secure JWT storage (`flutter_secure_storage`), startup session restoration via `GET /auth/me`, and automatic `401` session-expiration redirect to Login.
+- **Role Dashboards:**
+  - **Employee (`EmployeeShell`):** Daily Check-In / Check-Out with server-date tracking, Attendance History, and Leave Application with date picker (`PENDING` / `APPROVED` / `REJECTED`).
+  - **Site Manager (`ManagerShell`):** Project creation/progress updates & project-wise material usage, Site Inventory & Stock Deduction with low-stock alerts and usage history filters, Leave approval/rejection with confirmation, global Attendance Log, and PDF/DOC/DOCX Report Upload & Download.
+  - **Admin (`AdminShell`):** Pending Role Assignment queue (`EMPLOYEE` / `SITE_MANAGER` or Decline), read-only Projects, Stock & Usage Logs, Attendance Overview, and Project Reports viewer/downloader.
+
+---
+
+## Backend API (`backend/`)
 
 ### 1. Registration & Email Verification
-- **Email OTP:** Users can request a 6-digit verification code (`POST /auth/register/send-otp`) and verify it (`POST /auth/register/verify-otp`) before creating an account. Codes expire after 10 minutes and allow up to 5 attempts.
-  - *Dev tip:* If SMTP credentials aren't set in `.env`, the OTP is printed in the server logs so you can still test locally.
-- **Sign Up (`POST /auth/register`):** Saves the user with a BCrypt-hashed password and puts the account in `PENDING_ROLE_ASSIGNMENT` status. Roles are assigned by an Admin rather than chosen during signup.
+- `POST /auth/register/send-otp` — Sends a 6-digit verification code (10-minute expiry, max 5 attempts). If SMTP is not configured in `.env`, the OTP is logged in the backend console.
+- `POST /auth/register/verify-otp` — Verifies OTP and returns a short-lived `verificationToken`.
+- `POST /auth/register` — Creates a BCrypt-hashed user in `PENDING_ROLE_ASSIGNMENT` status.
 
 ### 2. Login, Google Sign-In & Password Reset
-- **Login (`POST /auth/login`):** Checks credentials and returns a Bearer JWT along with basic user details. Only `ACTIVE` accounts can log in—pending or declined accounts are blocked with `403 Forbidden`.
-- **Google Sign-In (`POST /auth/google`):** Verifies Google ID tokens. First-time Google users are saved with `PENDING_ROLE_ASSIGNMENT` status; returning `ACTIVE` users get a JWT right away.
-- **Password Reset:** Users can request a reset code (`POST /auth/forgot-password`) and set a new password (`POST /auth/reset-password`) after verifying the OTP.
-- **Current User (`GET /auth/me`):** Returns the profile of the currently logged-in user.
+- `POST /auth/login` — Authenticates `ACTIVE` users and returns a 15-minute Bearer JWT (`403` with status code for `PENDING_ROLE_ASSIGNMENT`, `PENDING_APPROVAL`, or `DECLINED`).
+- `POST /auth/google` — Verifies Google ID tokens (`200` JWT for active users, `201` pending user for first-time signups, `403` for non-active accounts).
+- `POST /auth/forgot-password` & `POST /auth/reset-password` — OTP-verified password reset.
+- `GET /auth/me` — Returns the authenticated user's profile and role.
 
 ### 3. Role Assignment & Approval Workflow
-Accounts use three roles (`ADMIN`, `SITE_MANAGER`, `EMPLOYEE`) and four statuses (`PENDING_ROLE_ASSIGNMENT`, `PENDING_APPROVAL`, `ACTIVE`, `DECLINED`):
-
-1. **Admin views pending signups:** `GET /approvals/role-assignment-queue`
-2. **Admin assigns a role (single-step activation):** `PATCH /approvals/users/{id}/assign-role`
-   - Assigning `SITE_MANAGER` or `EMPLOYEE` (with `approve: true`) activates the account immediately as `ACTIVE`.
-   - Sending `approve: false` sets status to `DECLINED`.
+- `GET /approvals/role-assignment-queue` (`ADMIN`) — Lists accounts in `PENDING_ROLE_ASSIGNMENT`.
+- `PATCH /approvals/users/{id}/assign-role` (`ADMIN`) — Assigns `EMPLOYEE` or `SITE_MANAGER` (`approve: true` activates immediately to `ACTIVE`; `approve: false` sets `DECLINED`).
 
 ### 4. Employee Attendance
-- `POST /attendance/check-in` (`EMPLOYEE`) — Checks in for the current date (`409` if already checked in today).
-- `PATCH /attendance/check-out` (`EMPLOYEE`) — Records check-out time (`404` if not checked in, `409` if already checked out).
-- `GET /attendance/my` (`EMPLOYEE`) — Returns the employee's own attendance history.
+- `POST /attendance/check-in` (`EMPLOYEE`) — Marks check-in (`409` if already checked in today).
+- `PATCH /attendance/check-out` (`EMPLOYEE`) — Records check-out (`404` if not checked in, `409` if already checked out).
+- `GET /attendance/my` (`EMPLOYEE`) — Returns the employee's attendance history.
 - `GET /attendance` (`SITE_MANAGER`, `ADMIN`) — Returns all employees' attendance records.
 
 ### 5. Leave Management
 - `POST /leaves` (`EMPLOYEE`) — Submits a leave request (`PENDING`).
 - `GET /leaves/my` (`EMPLOYEE`) — Returns the employee's own leave requests.
-- `GET /leaves` (`SITE_MANAGER`, optional `?status=PENDING`) — Lists employee leave requests.
-- `PATCH /leaves/{id}/approve` & `PATCH /leaves/{id}/reject` (`SITE_MANAGER`) — Approves or rejects a pending leave request.
+- `GET /leaves` (`SITE_MANAGER`, optional `?status=PENDING|APPROVED|REJECTED`) — Lists leave requests.
+- `PATCH /leaves/{id}/approve` & `PATCH /leaves/{id}/reject` (`SITE_MANAGER`) — Approves or rejects a pending request.
 
 ### 6. Site Inventory & Usage Logs
 - `GET /inventory` (`SITE_MANAGER`, `ADMIN`) — Lists all materials.
-- `POST /inventory` (`SITE_MANAGER`) — Adds a new material (`409` on duplicate SKU, `400` on `stock <= 0`).
-- `POST /inventory/{id}/deduct` (`SITE_MANAGER`) — Deducts stock for a project (`projectId` or `project` name) and logs usage.
+- `POST /inventory` (`SITE_MANAGER`) — Adds a material (`409` on duplicate SKU, `400` on `stock <= 0`).
+- `POST /inventory/{id}/deduct` (`SITE_MANAGER`) — Deducts stock for a project and creates a usage log.
 - `GET /inventory/logs` (`SITE_MANAGER`, `ADMIN`, optional `?projectId=` / `?materialId=`) — Lists material deduction logs.
 - `GET /inventory/{id}/projects` (`SITE_MANAGER`, `ADMIN`) — Shows total quantity of a material used per project.
 
 ### 7. Projects
-- `GET /projects` (`SITE_MANAGER`, `ADMIN`) — Lists all projects (newest updated first).
-- `POST /projects` (`SITE_MANAGER`) — Creates a project (name, area/city location, deadline, progress, status).
-- `PATCH /projects/{id}` (`SITE_MANAGER`) — Updates project progress, status, deadline, or location.
+- `GET /projects` (`SITE_MANAGER`, `ADMIN`) — Lists all projects.
+- `POST /projects` (`SITE_MANAGER`) — Creates a project.
+- `PATCH /projects/{id}` (`SITE_MANAGER`) — Updates progress, status, deadline, or location.
 - `GET /projects/{id}/inventory` (`SITE_MANAGER`, `ADMIN`) — Shows materials used in that project and recent logs.
 
-### 8. Site Reports (PDF / DOC)
-- `POST /reports` (`SITE_MANAGER`, `multipart/form-data`) — Uploads a `.pdf`, `.doc`, or `.docx` report (up to 25MB) with `title`, `file`, and optional `projectId`.
+### 8. Site Reports (PDF / DOC / DOCX)
+- `POST /reports` (`SITE_MANAGER`, `multipart/form-data`) — Uploads a `.pdf`, `.doc`, or `.docx` report with `title`, `file`, and optional `projectId` (Flutter enforces a 5 MB max file size to stay within TiDB Cloud's 6 MB row limit).
 - `GET /reports` (`ADMIN`, `SITE_MANAGER`, optional `?projectId=`) — Lists uploaded reports.
-- `GET /reports/{id}/download` (`ADMIN`, `SITE_MANAGER`) — Streams/downloads the PDF or DOC file.
+- `GET /reports/{id}/download` (`ADMIN`, `SITE_MANAGER`) — Streams/downloads the report file.
 
-### 9. Connection Check
-- `GET /hello` — Simple endpoint to confirm the backend is up and reachable.
+### 9. Health Check
+- `GET /hello` — Simple endpoint to confirm the backend is reachable.
 
 ---
 
 ## Running Locally
 
-### Prerequisites
-- **Java 21**
-- **TiDB Cloud** or a MySQL-compatible database
-- Maven Wrapper (`mvnw` / `mvnw.cmd`, included in `backend/`)
+### 1. Backend (`backend/`)
+**Prerequisites:** Java 21, TiDB Cloud (or MySQL-compatible DB), Maven Wrapper (`mvnw` / `mvnw.cmd`).
 
-### 1. Configure Environment Variables
-Create a `.env` file inside `backend/`:
-
+Create `backend/.env`:
 ```properties
 DB_URL=jdbc:mysql://<host>:4000/structra?sslMode=VERIFY_IDENTITY
 DB_USERNAME=<username>
@@ -86,20 +100,37 @@ MAIL_PASSWORD=<your_app_password>
 GOOGLE_CLIENT_ID=<your_google_client_id>
 ```
 
-### 2. Start the Server
-From the `backend/` folder:
-
+Start the server:
 ```powershell
-# Windows
+cd backend
 .\mvnw.cmd clean spring-boot:run
 ```
+The API runs on `http://localhost:8080`.
 
-```bash
-# macOS / Linux
-./mvnw clean spring-boot:run
+### 2. Flutter App (`frontend_flutter/`)
+**Prerequisites:** Flutter SDK, Android SDK / physical Android device (with USB debugging) or Android Emulator.
+
+- **Physical Android Device (USB):**
+  ```powershell
+  adb reverse tcp:8080 tcp:8080
+  cd frontend_flutter
+  flutter run
+  ```
+- **Android Emulator:**
+  ```powershell
+  flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
+  ```
+- **Physical Device over Wi-Fi LAN:**
+  ```powershell
+  flutter run --dart-define=API_BASE_URL=http://<YOUR_PC_LAN_IP>:8080
+  ```
+
+### 3. Flutter Static Analysis & Automated Tests
+```powershell
+cd frontend_flutter
+flutter analyze
+flutter test
 ```
-
-The API will be available at `http://localhost:8080`.
 
 ---
 
@@ -107,25 +138,36 @@ The API will be available at `http://localhost:8080`.
 
 ```text
 Structra/
-└── backend/
-    ├── src/main/java/com/example/demo/
-    │   ├── config/          # Security rules and BCrypt password encoder
-    │   ├── controller/      # Auth, Approval, Attendance, Leave, Inventory, Project, Report, Hello
-    │   ├── dto/             # Request and response models
-    │   ├── entity/          # JPA entities and enums
-    │   ├── exception/       # Account status and global error handling
-    │   ├── repository/      # Spring Data JPA repositories
-    │   ├── security/        # JWT utilities, auth filter, Google token verifier
-    │   └── service/         # Business logic and email/OTP services
-    ├── src/main/resources/
-    │   └── application.properties
-    └── pom.xml
+├── backend/
+│   ├── src/main/java/com/example/demo/
+│   │   ├── config/          # Security rules and BCrypt password encoder
+│   │   ├── controller/      # Auth, Approval, Attendance, Leave, Inventory, Project, Report, Hello
+│   │   ├── dto/             # Request and response models
+│   │   ├── entity/          # JPA entities and enums
+│   │   ├── exception/       # Account status and global error handling
+│   │   ├── repository/      # Spring Data JPA repositories
+│   │   ├── security/        # JWT utilities, auth filter, Google token verifier
+│   │   └── service/         # Business logic and email/OTP services
+│   ├── src/main/resources/
+│   │   └── application.properties
+│   └── pom.xml
+│
+└── frontend_flutter/
+    ├── assets/images/       # Structra logo asset
+    ├── lib/
+    │   ├── constants/       # API endpoints, colors, role helpers
+    │   ├── screens/         # Splash, Login, Register, Reset Password, Profile, Employee/Manager/Admin shells
+    │   ├── services/        # ApiClient, TokenStorage, Auth, Project, Inventory, Attendance, Leave, Report services
+    │   ├── state/           # AppState (ChangeNotifier)
+    │   ├── utils/           # Input validators
+    │   └── widgets/         # Shared Structra, Project, Inventory, and Report UI components
+    ├── test/                # Unit & widget tests (auth, projects, inventory, attendance, leaves, reports)
+    └── pubspec.yaml
 ```
 
 ---
 
 ## Tech Stack
-- **Language & Framework:** Java 21, Spring Boot 4.1.2
-- **Security:** Spring Security, JJWT (`0.12.6`), BCrypt
+- **Frontend:** Flutter, Dart, `http`, `flutter_secure_storage`, `google_sign_in`, `file_picker`, `open_filex`, `path_provider`
+- **Backend:** Java 21, Spring Boot 4.1.2, Spring Security, JJWT (`0.12.6`), BCrypt, Spring Boot Mail
 - **Database:** Spring Data JPA / Hibernate, TiDB Cloud (MySQL)
-- **Email:** Spring Boot Mail (Gmail SMTP)
